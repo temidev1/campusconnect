@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, render_template
 from config import get_config
 import os
 
@@ -15,7 +15,12 @@ def create_app():
     
     @app.route("/")
     def home():
-        return "CampusConnect is alive!"
+        # Change this from a string to a render_template call
+        return render_template("index.html")
+        
+    @app.route("/about")
+    def about():
+        return render_template("about.html")
         
     @app.route("/health")
     def health():
