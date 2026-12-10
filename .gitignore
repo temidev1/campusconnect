@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Virtual Environment
+venv/
+.venv/
+
+# Environment Variables (SECRETS!)
+.env
+
+# Local Database
+instance/
+
+# Testing
+.pytest_cache/
+
+# OS
+.DS_Store
