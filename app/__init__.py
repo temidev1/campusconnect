@@ -1,0 +1,42 @@
+import os
+
+from flask import Flask
+
+from app.extensions import csrf, db, login_manager, migrate
+
+
+def create_app():
+    from config import get_config
+
+    cfg = get_config()
+    if hasattr(cfg, "validate"):
+        cfg.validate()
+
+    base_dir = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
+    instance_path = os.path.join(base_dir, "instance")
+
+    app = Flask(
+        __name__,
+        instance_path=instance_path,
+        instance_relative_config=True,
+        template_folder="templates",
+        static_folder="static",
+    )
+    app.config.from_object(cfg)
+    os.makedirs(app.instance_path, exist_ok=True)
+
+    db.init_app(app)
+    migrate.init_app(app, db)
+    login_manager.init_app(app)
+    csrf.init_app(app)
+
+    from app.models import AuditLog, Bookmark, Opportunity, User  # noqa: F401
+
+    @login_manager.user_loader
+    def load_user(user_id):
+        return db.session.get(User, int(user_id))
+
+    from app.blueprints.main.routes import main as main_bp
+    app.register_blueprint(main_bp)
+
+    return app

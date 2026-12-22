@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from db import db
+from app.extensions import db
 
 CATEGORIES = (
     "scholarship",

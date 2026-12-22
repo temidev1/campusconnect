@@ -1,7 +1,7 @@
 import pytest
 from flask import Flask
 from db import db as _db
-from models import User, Opportunity, Bookmark, AuditLog
+from app.models import User, Opportunity, Bookmark, AuditLog
 from config import Config
 
 

@@ -1,6 +1,6 @@
 import pytest
 from sqlalchemy.exc import IntegrityError
-from models import Bookmark
+from app.models import Bookmark
 
 
 def test_bookmark_requires_existing_user(db_session, sample_opportunity):

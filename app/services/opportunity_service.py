@@ -1,9 +1,9 @@
 from datetime import datetime, timezone
 
-from db import db
-from models import Opportunity
-from models.opportunity import CATEGORIES
-from services import audit_service
+from app.extensions import db
+from app.models import Opportunity
+from app.models.opportunity import CATEGORIES
+from app.services import audit_service
 
 
 def _utcnow():

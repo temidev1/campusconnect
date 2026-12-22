@@ -1,7 +1,7 @@
 import json
 
-from db import db
-from models import AuditLog
+from app.extensions import db
+from app.models import AuditLog
 
 
 def record(actor_id, action, target_type, target_id, meta=None):

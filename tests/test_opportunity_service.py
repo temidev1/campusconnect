@@ -1,7 +1,7 @@
 from datetime import date
 
-from models import Opportunity, AuditLog
-from services import opportunity_service
+from app.models import Opportunity, AuditLog
+from app.services import opportunity_service
 
 
 def _make_data(**overrides):
