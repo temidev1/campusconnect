@@ -1,7 +1,11 @@
 from flask import Flask, render_template
+from flask_migrate import Migrate
 from config import get_config
 from db import db
 import os
+
+migrate = Migrate()
+
 
 def create_app():
     cfg = get_config()
@@ -13,6 +17,10 @@ def create_app():
     os.makedirs(app.instance_path, exist_ok=True)
 
     db.init_app(app)
+    migrate.init_app(app, db)
+
+    # Import models so Alembic sees them when generating migrations
+    from models import User, Opportunity, Bookmark, AuditLog  # noqa: F401
 
     @app.route("/")
     def home():
@@ -28,7 +36,9 @@ def create_app():
 
     return app
 
+
 app = create_app()
+
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=app.config["DEBUG"])
