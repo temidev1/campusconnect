@@ -1,19 +1,18 @@
 from flask_wtf import FlaskForm
 from wtforms import BooleanField, PasswordField, SelectField, StringField, SubmitField
-from wtforms.fields.choices import SelectChoice
 from wtforms.validators import DataRequired, Email, EqualTo, Length, Optional, ValidationError
 
 from app.models import User
 
 
 LEVEL_CHOICES = [
-    SelectChoice("", "Select level (optional)"),
-    SelectChoice("100", "100 Level"),
-    SelectChoice("200", "200 Level"),
-    SelectChoice("300", "300 Level"),
-    SelectChoice("400", "400 Level"),
-    SelectChoice("500", "500 Level"),
-    SelectChoice("alumni", "Alumni"),
+    ("", "Select level (optional)"),
+    ("100", "100 Level"),
+    ("200", "200 Level"),
+    ("300", "300 Level"),
+    ("400", "400 Level"),
+    ("500", "500 Level"),
+    ("alumni", "Alumni"),
 ]
 
 
@@ -50,3 +49,26 @@ class LoginForm(FlaskForm):
 
 class LogoutForm(FlaskForm):
     submit = SubmitField("Log out")
+
+
+class ProfileForm(FlaskForm):
+    full_name = StringField("Full name", validators=[DataRequired(), Length(max=120)])
+    university = StringField("University (optional)", validators=[Optional(), Length(max=120)])
+    level = SelectField("Level (optional)", choices=LEVEL_CHOICES, validators=[Optional()])
+    submit_profile = SubmitField("Save changes")
+
+
+class ChangePasswordForm(FlaskForm):
+    current_password = PasswordField("Current password", validators=[DataRequired()])
+    new_password = PasswordField(
+        "New password",
+        validators=[
+            DataRequired(),
+            Length(min=15, max=128, message="Password must be 15 to 128 characters."),
+        ],
+    )
+    confirm_new_password = PasswordField(
+        "Confirm new password",
+        validators=[DataRequired(), EqualTo("new_password", message="Passwords must match.")],
+    )
+    submit_password = SubmitField("Change password")

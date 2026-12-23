@@ -39,8 +39,12 @@ def create_app():
 
     from app.blueprints.main.routes import main as main_bp
     from app.blueprints.auth.routes import auth as auth_bp
+    from app.blueprints.student.routes import student as student_bp
+    from app.blueprints.admin.routes import admin as admin_bp
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(student_bp)
+    app.register_blueprint(admin_bp)
 
     from app.forms import LogoutForm
 

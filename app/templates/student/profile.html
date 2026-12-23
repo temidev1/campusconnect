@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <h1>Your profile</h1>
+    <p><strong>Email:</strong> {{ user.email }}</p>
+    <p><strong>Full name:</strong> {{ user.full_name }}</p>
+    <p><strong>University:</strong> {{ user.university or "Not set" }}</p>
+    <p><strong>Level:</strong> {{ user.level or "Not set" }}</p>
+    <p><a href="{{ url_for('student.edit') }}">Edit profile</a></p>
+{% endblock %}
