@@ -46,6 +46,9 @@ def create_app():
     app.register_blueprint(student_bp)
     app.register_blueprint(admin_bp)
 
+    from app.cli import create_admin
+    app.cli.add_command(create_admin)
+
     from app.forms import LogoutForm
 
     @app.context_processor
