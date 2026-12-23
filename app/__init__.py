@@ -29,6 +29,7 @@ def create_app():
     migrate.init_app(app, db)
     login_manager.init_app(app)
     csrf.init_app(app)
+    login_manager.login_view = "auth.login"
 
     from app.models import AuditLog, Bookmark, Opportunity, User  # noqa: F401
 
@@ -37,6 +38,14 @@ def create_app():
         return db.session.get(User, int(user_id))
 
     from app.blueprints.main.routes import main as main_bp
+    from app.blueprints.auth.routes import auth as auth_bp
     app.register_blueprint(main_bp)
+    app.register_blueprint(auth_bp)
+
+    from app.forms import LogoutForm
+
+    @app.context_processor
+    def inject_logout_form():
+        return {"logout_form": LogoutForm()}
 
     return app

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <h1>Create an account</h1>
+    <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+
+        <p>
+            {{ form.email.label }}<br>
+            {{ form.email(size=32) }}
+            {% for error in form.email.errors %}<br><small>{{ error }}</small>{% endfor %}
+        </p>
+
+        <p>
+            {{ form.full_name.label }}<br>
+            {{ form.full_name(size=32) }}
+            {% for error in form.full_name.errors %}<br><small>{{ error }}</small>{% endfor %}
+        </p>
+
+        <p>
+            {{ form.password.label }}<br>
+            {{ form.password(size=32) }}
+            {% for error in form.password.errors %}<br><small>{{ error }}</small>{% endfor %}
+        </p>
+
+        <p>
+            {{ form.confirm_password.label }}<br>
+            {{ form.confirm_password(size=32) }}
+            {% for error in form.confirm_password.errors %}<br><small>{{ error }}</small>{% endfor %}
+        </p>
+
+        <p>
+            {{ form.university.label }}<br>
+            {{ form.university(size=32) }}
+            {% for error in form.university.errors %}<br><small>{{ error }}</small>{% endfor %}
+        </p>
+
+        <p>
+            {{ form.level.label }}<br>
+            {{ form.level() }}
+            {% for error in form.level.errors %}<br><small>{{ error }}</small>{% endfor %}
+        </p>
+
+        <p>{{ form.submit() }}</p>
+    </form>
+{% endblock %}

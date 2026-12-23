@@ -37,9 +37,18 @@ class ProdConfig(Config):
             raise RuntimeError("SECRET_KEY must be set in production")
 
 
+class TestConfig(Config):
+    TESTING = True
+    DEBUG = False
+    SECRET_KEY = "test-secret-key"
+    SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    WTF_CSRF_ENABLED = False
+
+
 CONFIGS = {
     "development": DevConfig,
     "production": ProdConfig,
+    "testing": TestConfig,
 }
 
 
@@ -47,7 +56,7 @@ def get_config():
     name = os.environ.get("APP_ENV")
     if name is None:
         raise RuntimeError(
-            "APP_ENV is not set. Use 'development' or 'production'."
+            "APP_ENV is not set. Use 'development', 'testing', or 'production'."
         )
     try:
         return CONFIGS[name]
