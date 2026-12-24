@@ -597,3 +597,78 @@ def test_derive_slug_removed():
     """The unsafe _derive_slug helper must no longer exist."""
     from app.services import opportunity_service as svc
     assert not hasattr(svc, "_derive_slug")
+
+
+
+# ---------------------------------------------------------------------------
+# mark_expired tests — Task 4.3
+# ---------------------------------------------------------------------------
+
+def test_mark_expired_approved_succeeds_with_audit(db_session, sample_admin):
+    approved_opp = _create_and_approve(db_session, sample_admin)
+    assert approved_opp.status == "approved"
+
+    result = opportunity_service.mark_expired(approved_opp.id, sample_admin)
+    assert result["ok"] is True
+    assert result["opportunity"].status == "expired"
+
+    refreshed = opportunity_service.db.session.get(_Opportunity, approved_opp.id)
+    assert refreshed.status == "expired"
+
+    audits = AuditLog.query.filter_by(action="opportunity_expired").all()
+    assert len(audits) == 1
+    assert audits[0].target_id == approved_opp.id
+    assert audits[0].actor_id == sample_admin.id
+
+
+def test_mark_expired_refuses_pending(db_session, sample_admin):
+    created = opportunity_service.create(_make_data(), sample_admin)
+    opp = created["opportunity"]
+    assert opp.status == "pending"
+
+    result = opportunity_service.mark_expired(opp.id, sample_admin)
+    assert result["ok"] is False
+    assert "Cannot expire" in result["error"]
+
+    refreshed = opportunity_service.db.session.get(_Opportunity, opp.id)
+    assert refreshed.status == "pending"
+    assert AuditLog.query.filter_by(action="opportunity_expired").count() == 0
+
+
+def test_mark_expired_refuses_rejected(db_session, sample_admin):
+    created = opportunity_service.create(_make_data(), sample_admin)
+    opp = created["opportunity"]
+    opportunity_service.reject(opp.id, "Not valid", sample_admin)
+
+    result = opportunity_service.mark_expired(opp.id, sample_admin)
+    assert result["ok"] is False
+    assert "Cannot expire" in result["error"]
+
+    refreshed = opportunity_service.db.session.get(_Opportunity, opp.id)
+    assert refreshed.status == "rejected"
+
+
+def test_mark_expired_refuses_already_expired(db_session, sample_admin):
+    approved_opp = _create_and_approve(db_session, sample_admin)
+    opportunity_service.mark_expired(approved_opp.id, sample_admin)
+
+    result = opportunity_service.mark_expired(approved_opp.id, sample_admin)
+    assert result["ok"] is False
+    assert "Cannot expire" in result["error"]
+    assert AuditLog.query.filter_by(action="opportunity_expired").count() == 1
+
+
+def test_mark_expired_refuses_archived(db_session, sample_admin):
+    approved_opp = _create_and_approve(db_session, sample_admin)
+    approved_opp.status = "archived"
+    db_session.commit()
+
+    result = opportunity_service.mark_expired(approved_opp.id, sample_admin)
+    assert result["ok"] is False
+    assert "Cannot expire" in result["error"]
+
+
+def test_mark_expired_missing_id(db_session, sample_admin):
+    result = opportunity_service.mark_expired(99999, sample_admin)
+    assert result["ok"] is False
+    assert "not found" in result["error"].lower()

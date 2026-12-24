@@ -388,3 +388,28 @@ def update(opp_id, data, actor):
         "changed": changed_fields,
         "reopened": reopened,
     }
+
+
+
+def mark_expired(opp_id, actor):
+    """Mark an approved opportunity as expired and write an audit entry."""
+    opp = db.session.get(Opportunity, opp_id)
+    if opp is None:
+        return {"ok": False, "error": "Opportunity not found"}
+
+    if opp.status != "approved":
+        return {
+            "ok": False,
+            "error": f"Cannot expire from status {opp.status!r}",
+        }
+
+    opp.status = "expired"
+    audit_service.record(
+        actor_id=actor.id,
+        action="opportunity_expired",
+        target_type="opportunity",
+        target_id=opp.id,
+        meta=None,
+    )
+    db.session.commit()
+    return {"ok": True, "opportunity": opp}
