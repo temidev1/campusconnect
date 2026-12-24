@@ -15,6 +15,7 @@ def _db_url():
 
 
 class Config:
+    APP_ENV = "development"
     SQLALCHEMY_DATABASE_URI = _db_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SESSION_COOKIE_HTTPONLY = True
@@ -22,11 +23,13 @@ class Config:
 
 
 class DevConfig(Config):
+    APP_ENV = "development"
     DEBUG = True
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-not-secret")
 
 
 class ProdConfig(Config):
+    APP_ENV = "production"
     DEBUG = False
     SESSION_COOKIE_SECURE = True
     SECRET_KEY = os.environ.get("SECRET_KEY")
@@ -38,6 +41,7 @@ class ProdConfig(Config):
 
 
 class TestConfig(Config):
+    APP_ENV = "testing"
     TESTING = True
     DEBUG = False
     SECRET_KEY = "test-secret-key"
