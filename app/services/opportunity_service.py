@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+from sqlalchemy.exc import IntegrityError
+
 from app.extensions import db
 from app.models import Opportunity
 from app.models.opportunity import CATEGORIES
@@ -25,13 +27,26 @@ def create(data, actor):
     if data.get("category") not in CATEGORIES:
         return {"ok": False, "error": f"Invalid category: {data.get('category')!r}"}
 
-    required = ("slug", "title", "summary", "description", "organization", "source_url")
+    required = ("title", "summary", "description", "organization", "source_url")
     for field in required:
         if not data.get(field):
             return {"ok": False, "error": f"Missing required field: {field}"}
 
+    raw_slug = data.get("slug")
+    if raw_slug and str(raw_slug).strip():
+        slug, slug_err = _normalise_slug(raw_slug, owner_id=None, from_title=False)
+    else:
+        slug, slug_err = _normalise_slug(data["title"], owner_id=None, from_title=True)
+    if slug_err:
+        return {"ok": False, "error": slug_err}
+
+    try:
+        is_remote = _coerce_bool(data.get("is_remote", False))
+    except ValueError:
+        return {"ok": False, "error": "Invalid is_remote value"}
+
     opp = Opportunity(
-        slug=data["slug"],
+        slug=slug,
         title=data["title"],
         category=data["category"],
         summary=data["summary"],
@@ -42,23 +57,30 @@ def create(data, actor):
         deadline=data.get("deadline"),
         start_date=data.get("start_date"),
         location=data.get("location"),
-        is_remote=bool(data.get("is_remote", False)),
+        is_remote=is_remote,
         eligibility=data.get("eligibility"),
         how_to_apply=data.get("how_to_apply"),
         status="pending",
         submitted_by=actor.id,
     )
-    db.session.add(opp)
-    db.session.flush()
+    try:
+        db.session.add(opp)
+        db.session.flush()
 
-    audit_service.record(
-        actor_id=actor.id,
-        action="opportunity_created",
-        target_type="opportunity",
-        target_id=opp.id,
-        meta=None,
-    )
-    db.session.commit()
+        audit_service.record(
+            actor_id=actor.id,
+            action="opportunity_created",
+            target_type="opportunity",
+            target_id=opp.id,
+            meta=None,
+        )
+        db.session.commit()
+    except IntegrityError as exc:
+        db.session.rollback()
+        msg = str(exc).lower()
+        if "slug" in msg and "unique" in msg:
+            return {"ok": False, "error": f"Slug already in use: {slug}"}
+        raise
     return {"ok": True, "opportunity": opp}
 
 
@@ -174,22 +196,79 @@ def _coerce_date(value):
     return value
 
 
-def _derive_slug(title, existing_slug_to_ignore=None):
-    base = (title or "").strip().lower()
+SLUG_MAX_LEN = 200
+
+_TRUE_STRINGS = {"true", "1", "yes", "on"}
+_FALSE_STRINGS = {"false", "0", "no", "off", ""}
+
+
+def _coerce_bool(value):
+    """Safely interpret a boolean-ish value. Raises ValueError on unknown input."""
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    if isinstance(value, (int, float)):
+        if value == 0:
+            return False
+        if value == 1:
+            return True
+        raise ValueError("Invalid boolean value")
+    if isinstance(value, str):
+        v = value.strip().lower()
+        if v in _TRUE_STRINGS:
+            return True
+        if v in _FALSE_STRINGS:
+            return False
+        raise ValueError("Invalid boolean value")
+    raise ValueError("Invalid boolean value")
+
+
+def _slugify(raw):
+    base = (raw or "").strip().lower()
     base = "".join(c if c.isalnum() else "-" for c in base)
     base = "-".join(part for part in base.split("-") if part)
-    base = base or "opportunity"
-    candidate = base[:200]
+    return base
+
+
+def _normalise_slug(value, owner_id=None, *, from_title=False):
+    """Return (slug, error).
+
+    - Generated slugs (from_title=True) auto-suffix -2, -3 ... on collision.
+    - Supplied slugs (from_title=False) reject on collision with another row.
+    - Supplied slugs over SLUG_MAX_LEN are rejected.
+    - Generated slugs are truncated to SLUG_MAX_LEN.
+    - owner_id excludes the row being edited from the uniqueness check.
+    """
+    slug = _slugify(value)
+    if not slug:
+        return None, "slug must not be empty"
+    if len(slug) > SLUG_MAX_LEN:
+        if not from_title:
+            return None, f"slug must be {SLUG_MAX_LEN} characters or fewer"
+        slug = slug[:SLUG_MAX_LEN]
+
+    if not from_title:
+        query = Opportunity.query.filter_by(slug=slug)
+        if owner_id is not None:
+            query = query.filter(Opportunity.id != owner_id)
+        if query.first() is not None:
+            return None, f"Slug already in use: {slug}"
+        return slug, None
+
+    candidate = slug
     suffix = 2
     while True:
         query = Opportunity.query.filter_by(slug=candidate)
-        if existing_slug_to_ignore is not None:
-            query = query.filter(Opportunity.id != existing_slug_to_ignore)
+        if owner_id is not None:
+            query = query.filter(Opportunity.id != owner_id)
         if query.first() is None:
-            return candidate
+            return candidate, None
         tail = f"-{suffix}"
-        candidate = (base[: 200 - len(tail)]) + tail
+        candidate = (slug[: SLUG_MAX_LEN - len(tail)]) + tail
         suffix += 1
+        if suffix > 1000:
+            return None, "could not derive a unique slug"
 
 
 def _is_empty(value):
@@ -246,22 +325,21 @@ def update(opp_id, data, actor):
             return {"ok": False, "error": "Invalid start_date format (use YYYY-MM-DD)"}
 
     if "is_remote" in incoming:
-        incoming["is_remote"] = bool(incoming["is_remote"])
+        try:
+            incoming["is_remote"] = _coerce_bool(incoming["is_remote"])
+        except ValueError:
+            return {"ok": False, "error": "Invalid is_remote value"}
 
     title_for_slug = incoming.get("title", opp.title)
     if "slug" in incoming:
-        candidate = (incoming["slug"] or "").strip()
-        if candidate:
-            clash = (
-                Opportunity.query.filter_by(slug=candidate)
-                .filter(Opportunity.id != opp.id)
-                .first()
-            )
-            if clash is not None:
-                return {"ok": False, "error": f"Slug already in use: {candidate}"}
-            incoming["slug"] = candidate
+        raw_slug = incoming["slug"]
+        if raw_slug and str(raw_slug).strip():
+            slug, slug_err = _normalise_slug(raw_slug, owner_id=opp.id, from_title=False)
         else:
-            incoming["slug"] = _derive_slug(title_for_slug, existing_slug_to_ignore=opp.id)
+            slug, slug_err = _normalise_slug(title_for_slug, owner_id=opp.id, from_title=True)
+        if slug_err:
+            return {"ok": False, "error": slug_err}
+        incoming["slug"] = slug
 
     changed_fields = []
     for field, value in incoming.items():
@@ -288,14 +366,21 @@ def update(opp_id, data, actor):
             reopened = True
 
     if changed_fields or reopened:
-        audit_service.record(
-            actor_id=actor.id,
-            action="opportunity_edited",
-            target_type="opportunity",
-            target_id=opp.id,
-            meta={"changed": changed_fields, "reopened": reopened},
-        )
-        db.session.commit()
+        try:
+            audit_service.record(
+                actor_id=actor.id,
+                action="opportunity_edited",
+                target_type="opportunity",
+                target_id=opp.id,
+                meta={"changed": changed_fields, "reopened": reopened},
+            )
+            db.session.commit()
+        except IntegrityError as exc:
+            db.session.rollback()
+            msg = str(exc).lower()
+            if "slug" in msg and "unique" in msg:
+                return {"ok": False, "error": f"Slug already in use: {incoming.get('slug', opp.slug)}"}
+            raise
 
     return {
         "ok": True,

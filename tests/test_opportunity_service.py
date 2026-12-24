@@ -326,3 +326,274 @@ def test_update_bumps_updated_at(db_session, sample_admin):
     opportunity_service.update(opp.id, {"summary": "bump test"}, sample_admin)
     refreshed = opportunity_service.db.session.get(_Opportunity, opp.id)
     assert refreshed.updated_at > before
+
+
+
+# ---------------------------------------------------------------------------
+# Director review corrections — boolean coercion + slug rules
+# ---------------------------------------------------------------------------
+
+from app.services.opportunity_service import _coerce_bool as _svc_coerce_bool
+import pytest
+
+
+@_pytest.mark.parametrize("value,expected", [
+    (True, True),
+    (False, False),
+    ("true", True),
+    ("True", True),
+    ("TRUE", True),
+    ("1", True),
+    ("yes", True),
+    ("on", True),
+    ("false", False),
+    ("False", False),
+    ("0", False),
+    ("no", False),
+    ("off", False),
+    ("", False),
+    (None, False),
+    (1, True),
+    (0, False),
+])
+def test_coerce_bool_accepts_expected_inputs(value, expected):
+    assert _svc_coerce_bool(value) is expected
+
+
+@_pytest.mark.parametrize("value", ["maybe", "2", "tru", "y", "n", "yesno", 2, 3.5])
+def test_coerce_bool_rejects_unrecognised(value):
+    with pytest.raises(ValueError):
+        _svc_coerce_bool(value)
+
+
+def test_create_rejects_invalid_is_remote_string(db_session, sample_admin):
+    result = opportunity_service.create(_make_data(is_remote="maybe"), sample_admin)
+    assert result["ok"] is False
+    assert "is_remote" in result["error"]
+
+
+def test_create_accepts_string_false_is_remote(db_session, sample_admin):
+    result = opportunity_service.create(_make_data(is_remote="false"), sample_admin)
+    assert result["ok"] is True
+    assert result["opportunity"].is_remote is False
+
+
+def test_create_accepts_string_true_is_remote(db_session, sample_admin):
+    result = opportunity_service.create(_make_data(is_remote="true"), sample_admin)
+    assert result["ok"] is True
+    assert result["opportunity"].is_remote is True
+
+
+def test_update_rejects_invalid_is_remote_string(db_session, sample_admin):
+    created = opportunity_service.create(_make_data(), sample_admin)
+    opp = created["opportunity"]
+    result = opportunity_service.update(opp.id, {"is_remote": "maybe"}, sample_admin)
+    assert result["ok"] is False
+    assert "is_remote" in result["error"]
+
+
+def test_update_accepts_string_false_is_remote(db_session, sample_admin):
+    created = opportunity_service.create(_make_data(is_remote=True), sample_admin)
+    opp = created["opportunity"]
+    result = opportunity_service.update(opp.id, {"is_remote": "false"}, sample_admin)
+    assert result["ok"] is True
+    assert result["opportunity"].is_remote is False
+
+
+def test_update_accepts_string_true_is_remote(db_session, sample_admin):
+    created = opportunity_service.create(_make_data(is_remote=False), sample_admin)
+    opp = created["opportunity"]
+    result = opportunity_service.update(opp.id, {"is_remote": "true"}, sample_admin)
+    assert result["ok"] is True
+    assert result["opportunity"].is_remote is True
+
+
+# --- slug rules ---
+
+def test_create_slug_whitespace_normalised(db_session, sample_admin):
+    result = opportunity_service.create(_make_data(slug="  My   Slug  "), sample_admin)
+    assert result["ok"] is True
+    assert result["opportunity"].slug == "my-slug"
+
+
+def test_create_slug_invalid_chars_normalised(db_session, sample_admin):
+    result = opportunity_service.create(
+        _make_data(slug="Hello, World! 2026"), sample_admin
+    )
+    assert result["ok"] is True
+    assert result["opportunity"].slug == "hello-world-2026"
+
+
+def test_create_slug_empty_after_slugify_rejected(db_session, sample_admin):
+    result = opportunity_service.create(_make_data(slug="   !!!   "), sample_admin)
+    assert result["ok"] is False
+    assert "slug" in result["error"].lower()
+
+
+def test_create_slug_over_max_length_rejected(db_session, sample_admin):
+    result = opportunity_service.create(_make_data(slug="a" * 201), sample_admin)
+    assert result["ok"] is False
+    assert "200" in result["error"]
+
+
+def test_create_derives_slug_when_blank(db_session, sample_admin):
+    result = opportunity_service.create(
+        _make_data(slug="", title="My New Scholarship 2026"), sample_admin
+    )
+    assert result["ok"] is True
+    assert result["opportunity"].slug == "my-new-scholarship-2026"
+
+
+def test_create_supplied_slug_collision_rejected(db_session, sample_admin):
+    first = opportunity_service.create(_make_data(slug="shared-slug"), sample_admin)
+    assert first["ok"] is True
+    second = opportunity_service.create(_make_data(slug="shared-slug"), sample_admin)
+    assert second["ok"] is False
+    assert "already in use" in second["error"].lower()
+
+
+def test_create_generated_slug_collision_appends_suffix(db_session, sample_admin):
+    first = opportunity_service.create(
+        _make_data(slug="", title="Duplicate Title"), sample_admin
+    )
+    assert first["ok"] is True
+    second = opportunity_service.create(
+        _make_data(slug="", title="Duplicate Title"), sample_admin
+    )
+    assert second["ok"] is True
+    assert second["opportunity"].slug == "duplicate-title-2"
+
+
+def test_update_slug_whitespace_normalised(db_session, sample_admin):
+    created = opportunity_service.create(_make_data(slug="aaa"), sample_admin)
+    opp = created["opportunity"]
+    result = opportunity_service.update(opp.id, {"slug": "  New   Slug  "}, sample_admin)
+    assert result["ok"] is True
+    assert result["opportunity"].slug == "new-slug"
+
+
+def test_update_slug_invalid_chars_normalised(db_session, sample_admin):
+    created = opportunity_service.create(_make_data(slug="aaa"), sample_admin)
+    opp = created["opportunity"]
+    result = opportunity_service.update(
+        opp.id, {"slug": "Hello, World! 2026"}, sample_admin
+    )
+    assert result["ok"] is True
+    assert result["opportunity"].slug == "hello-world-2026"
+
+
+def test_update_slug_empty_after_slugify_rejected(db_session, sample_admin):
+    created = opportunity_service.create(_make_data(slug="aaa"), sample_admin)
+    opp = created["opportunity"]
+    result = opportunity_service.update(opp.id, {"slug": "   !!!   "}, sample_admin)
+    assert result["ok"] is False
+    assert "slug" in result["error"].lower()
+
+
+def test_update_slug_over_max_length_rejected(db_session, sample_admin):
+    created = opportunity_service.create(_make_data(slug="aaa"), sample_admin)
+    opp = created["opportunity"]
+    result = opportunity_service.update(opp.id, {"slug": "a" * 201}, sample_admin)
+    assert result["ok"] is False
+    assert "200" in result["error"]
+
+
+def test_update_supplied_slug_collision_with_other_row_rejected(db_session, sample_admin):
+    a = opportunity_service.create(_make_data(slug="alpha"), sample_admin)["opportunity"]
+    b = opportunity_service.create(_make_data(slug="beta"), sample_admin)["opportunity"]
+    result = opportunity_service.update(b.id, {"slug": "alpha"}, sample_admin)
+    assert result["ok"] is False
+    assert "already in use" in result["error"].lower()
+
+
+def test_update_own_slug_allowed(db_session, sample_admin):
+    a = opportunity_service.create(_make_data(slug="alpha"), sample_admin)["opportunity"]
+    result = opportunity_service.update(a.id, {"slug": "alpha", "title": "New Title"}, sample_admin)
+    assert result["ok"] is True
+    assert result["opportunity"].slug == "alpha"
+
+
+
+# ---------------------------------------------------------------------------
+# IntegrityError handling and slug fallback tests
+# ---------------------------------------------------------------------------
+
+from unittest.mock import patch as _patch
+from sqlalchemy.exc import IntegrityError as _IntegrityError
+
+
+def test_create_concurrent_slug_integrity_error_returns_clean_error(db_session, sample_admin):
+    """Simulate the race: pre-check passes, another row lands the same slug
+    before our commit. The commit raises IntegrityError; create must catch,
+    roll back, and return a clean service error rather than a 500."""
+    # Pre-insert a row that will collide at commit time
+    existing = opportunity_service.create(
+        _make_data(slug="race-slug", title="First"), sample_admin
+    )
+    assert existing["ok"] is True
+
+    # Patch _normalise_slug inside the service to pretend the pre-check saw nothing
+    # while returning the colliding slug.
+    from app.services import opportunity_service as svc
+
+    real_normalise = svc._normalise_slug
+
+    def fake_normalise(value, owner_id=None, *, from_title=False):
+        # Force the slug to the colliding one regardless of what the pre-check would say
+        if not from_title:
+            return "race-slug", None
+        return real_normalise(value, owner_id=owner_id, from_title=from_title)
+
+    with _patch.object(svc, "_normalise_slug", side_effect=fake_normalise):
+        result = opportunity_service.create(
+            _make_data(slug="race-slug", title="Second"), sample_admin
+        )
+
+    assert result["ok"] is False
+    assert "slug" in result["error"].lower()
+    assert "already in use" in result["error"].lower()
+
+    # Session is usable after rollback
+    assert _Opportunity.query.count() == 1
+
+
+def test_create_unrelated_integrity_error_propagates(db_session, sample_admin):
+    """A non-slug IntegrityError (e.g. FK violation) must not be swallowed."""
+    # submitted_by = 99999 violates the FK to users.id (SQLite pragma on)
+    with pytest.raises(_IntegrityError):
+        opportunity_service.create(
+            _make_data(slug="fk-test-slug", title="FK Test"),
+            type("FakeActor", (), {"id": 99999})(),
+        )
+
+
+def test_update_concurrent_slug_integrity_error_returns_clean_error(db_session, sample_admin):
+    """Simulate a race on update: pre-check sees no collision, another row
+    holds the slug at commit time. Update must catch, roll back, and return
+    the same clean error shape."""
+    a = opportunity_service.create(_make_data(slug="alpha"), sample_admin)["opportunity"]
+    b = opportunity_service.create(_make_data(slug="beta"), sample_admin)["opportunity"]
+
+    from app.services import opportunity_service as svc
+
+    real_normalise = svc._normalise_slug
+
+    def fake_normalise(value, owner_id=None, *, from_title=False):
+        return "alpha", None
+
+    with _patch.object(svc, "_normalise_slug", side_effect=fake_normalise):
+        result = opportunity_service.update(b.id, {"slug": "alpha"}, sample_admin)
+
+    assert result["ok"] is False
+    assert "slug" in result["error"].lower()
+    assert "already in use" in result["error"].lower()
+
+    # Row b unchanged after rollback
+    refreshed = opportunity_service.db.session.get(_Opportunity, b.id)
+    assert refreshed.slug == "beta"
+
+
+def test_derive_slug_removed():
+    """The unsafe _derive_slug helper must no longer exist."""
+    from app.services import opportunity_service as svc
+    assert not hasattr(svc, "_derive_slug")
