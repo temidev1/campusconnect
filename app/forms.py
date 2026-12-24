@@ -1,18 +1,19 @@
 from flask_wtf import FlaskForm
 from wtforms import BooleanField, PasswordField, SelectField, StringField, SubmitField
+from wtforms.fields.choices import SelectChoice
 from wtforms.validators import DataRequired, Email, EqualTo, Length, Optional, ValidationError
 
 from app.models import User
 
 
 LEVEL_CHOICES = [
-    ("", "Select level (optional)"),
-    ("100", "100 Level"),
-    ("200", "200 Level"),
-    ("300", "300 Level"),
-    ("400", "400 Level"),
-    ("500", "500 Level"),
-    ("alumni", "Alumni"),
+    SelectChoice("", "Select level (optional)"),
+    SelectChoice("100", "100 Level"),
+    SelectChoice("200", "200 Level"),
+    SelectChoice("300", "300 Level"),
+    SelectChoice("400", "400 Level"),
+    SelectChoice("500", "500 Level"),
+    SelectChoice("alumni", "Alumni"),
 ]
 
 
