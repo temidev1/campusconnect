@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <h1>Audit log (last 200)</h1>
+    <ul>
+        {% for e in entries %}
+        <li>
+            {{ e.created_at }} —
+            {{ actors.get(e.actor_id).email if actors.get(e.actor_id) else 'deleted user' }} —
+            {{ e.action }} —
+            {{ e.target_type }}#{{ e.target_id }}
+            {% if e.meta %} — <code>{{ e.meta }}</code>{% endif %}
+        </li>
+        {% else %}
+        <li>No audit entries yet.</li>
+        {% endfor %}
+    </ul>
+{% endblock %}

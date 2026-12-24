@@ -672,3 +672,45 @@ def test_mark_expired_missing_id(db_session, sample_admin):
     result = opportunity_service.mark_expired(99999, sample_admin)
     assert result["ok"] is False
     assert "not found" in result["error"].lower()
+
+
+
+# ---------------------------------------------------------------------------
+# audit_service.list_recent tests — Task 4.4
+# ---------------------------------------------------------------------------
+
+def test_audit_list_recent_returns_newest_first(db_session, sample_admin):
+    from app.services import audit_service
+
+    for i in range(3):
+        audit_service.record(
+            actor_id=sample_admin.id,
+            action="opportunity_created",
+            target_type="opportunity",
+            target_id=i + 1,
+            meta={"n": i},
+        )
+    db_session.commit()
+
+    entries = audit_service.list_recent(limit=10)
+    assert len(entries) == 3
+    # newest first: target_id 3, 2, 1 in insertion order
+    assert [e.target_id for e in entries] == [3, 2, 1]
+
+
+def test_audit_list_recent_respects_limit(db_session, sample_admin):
+    from app.services import audit_service
+    for i in range(5):
+        audit_service.record(
+            actor_id=sample_admin.id, action="opportunity_created",
+            target_type="opportunity", target_id=i + 1, meta=None,
+        )
+    db_session.commit()
+
+    entries = audit_service.list_recent(limit=2)
+    assert len(entries) == 2
+
+
+def test_audit_list_recent_empty_db(db_session):
+    from app.services import audit_service
+    assert audit_service.list_recent() == []

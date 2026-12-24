@@ -15,3 +15,15 @@ def record(actor_id, action, target_type, target_id, meta=None):
     )
     db.session.add(entry)
     return entry
+
+
+
+def list_recent(limit=200):
+    """Return the most recent audit entries, newest first."""
+    if limit < 1:
+        limit = 200
+    return (
+        AuditLog.query.order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .limit(limit)
+        .all()
+    )

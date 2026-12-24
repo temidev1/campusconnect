@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <h1>Users (page {{ result.page }} of {{ result.pages or 1 }}, total {{ result.total }})</h1>
+    <ul>
+        {% for u in result.users %}
+        <li>{{ u.email }} — {{ u.full_name }} — admin: {{ u.is_admin }} — active: {{ u.is_active }} — created: {{ u.created_at }}</li>
+        {% else %}
+        <li>No users yet.</li>
+        {% endfor %}
+    </ul>
+{% endblock %}

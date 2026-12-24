@@ -2,5 +2,17 @@
 
 {% block content %}
     <h1>Admin dashboard</h1>
-    <p>Coming in Phase 4.</p>
+    <ul>
+        <li>Pending: {{ counts.pending }}</li>
+        <li>Approved: {{ counts.approved }}</li>
+        <li>Rejected: {{ counts.rejected }}</li>
+        <li>Expired: {{ counts.expired }}</li>
+        <li>Archived: {{ counts.archived }}</li>
+        <li>Users: {{ counts.users }}</li>
+    </ul>
+    <p><a href="{{ url_for('admin.opportunities', status='pending') }}">Pending queue</a></p>
+    <p><a href="{{ url_for('admin.opportunities') }}">All opportunities</a></p>
+    <p><a href="{{ url_for('admin.opportunity_new') }}">Create opportunity</a></p>
+    <p><a href="{{ url_for('admin.audit') }}">Audit log</a></p>
+    <p><a href="{{ url_for('admin.users') }}">Users</a></p>
 {% endblock %}

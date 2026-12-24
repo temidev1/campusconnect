@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <h1>{% if mode == 'new' %}Create opportunity{% else %}Edit opportunity{% endif %}</h1>
+    {% if opportunity and opportunity.status == 'approved' %}
+    <p><strong>Note:</strong> Editing an approved opportunity reopens it for review. Previous verification will be cleared.</p>
+    {% endif %}
+    <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        <p>{{ form.title.label }}<br>{{ form.title(size=60) }}{% for e in form.title.errors %}<br><small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.slug.label }}<br>{{ form.slug(size=60) }}{% for e in form.slug.errors %}<br><small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.category.label }}<br>{{ form.category() }}{% for e in form.category.errors %}<br><small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.summary.label }}<br>{{ form.summary(rows=3, cols=60) }}{% for e in form.summary.errors %}<br><small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.description.label }}<br>{{ form.description(rows=6, cols=60) }}{% for e in form.description.errors %}<br><small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.organization.label }}<br>{{ form.organization(size=60) }}{% for e in form.organization.errors %}<br><small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.source_url.label }}<br>{{ form.source_url(size=60) }}{% for e in form.source_url.errors %}<br><small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.deadline.label }}<br>{{ form.deadline() }}{% for e in form.deadline.errors %}<br><small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.start_date.label }}<br>{{ form.start_date() }}{% for e in form.start_date.errors %}<br><small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.location.label }}<br>{{ form.location(size=60) }}{% for e in form.location.errors %}<br><small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.is_remote() }} {{ form.is_remote.label }}</p>
+        <p>{{ form.eligibility.label }}<br>{{ form.eligibility(rows=3, cols=60) }}</p>
+        <p>{{ form.how_to_apply.label }}<br>{{ form.how_to_apply(rows=3, cols=60) }}</p>
+        <p>{{ form.submit() }} <a href="{{ url_for('admin.opportunities') }}">Cancel</a></p>
+    </form>
+{% endblock %}

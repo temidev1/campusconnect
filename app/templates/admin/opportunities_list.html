@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <h1>Opportunities ({{ status }})</h1>
+    <p>
+        Filter:
+        <a href="{{ url_for('admin.opportunities', status='all') }}">all</a> |
+        <a href="{{ url_for('admin.opportunities', status='pending') }}">pending</a> |
+        <a href="{{ url_for('admin.opportunities', status='approved') }}">approved</a> |
+        <a href="{{ url_for('admin.opportunities', status='rejected') }}">rejected</a> |
+        <a href="{{ url_for('admin.opportunities', status='expired') }}">expired</a> |
+        <a href="{{ url_for('admin.opportunities', status='archived') }}">archived</a>
+    </p>
+    <p>Total: {{ total }} — Page {{ page }} of {{ pages or 1 }}</p>
+    <ul>
+        {% for row in rows %}
+        <li>
+            <a href="{{ url_for('admin.opportunity_detail', opp_id=row.id) }}">{{ row.title }}</a>
+            — {{ row.status }} — {{ row.slug }}
+        </li>
+        {% else %}
+        <li>No opportunities in this view.</li>
+        {% endfor %}
+    </ul>
+{% endblock %}

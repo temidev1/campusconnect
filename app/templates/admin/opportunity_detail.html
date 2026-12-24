@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <h1>{{ opp.title }}</h1>
+    <p>Status: <strong>{{ opp.status }}</strong></p>
+    <p>Slug: {{ opp.slug }}</p>
+    <p>Category: {{ opp.category }}</p>
+    <p>Organization: {{ opp.organization }}</p>
+    <p>Source: <a href="{{ opp.source_url }}" target="_blank" rel="noopener">{{ opp.source_url }}</a></p>
+    <p>Source last checked: {{ opp.source_checked_at or 'not yet verified' }}</p>
+    <p>Submitted by user id: {{ opp.submitted_by }}</p>
+    <p>Reviewed by user id: {{ opp.reviewed_by or '—' }}</p>
+    <p>Reviewed at: {{ opp.reviewed_at or '—' }}</p>
+    <p>Deadline: {{ opp.deadline or 'rolling' }}</p>
+    <p>Remote: {{ opp.is_remote }}</p>
+    <p>Summary: {{ opp.summary }}</p>
+    <p>Description: {{ opp.description }}</p>
+    {% if opp.rejection_reason %}<p>Rejection reason: {{ opp.rejection_reason }}</p>{% endif %}
+
+    <p>
+        <a href="{{ url_for('admin.opportunity_edit', opp_id=opp.id) }}">Edit</a>
+    </p>
+
+    {% if opp.status == 'pending' %}
+    <form method="post" action="{{ url_for('admin.opportunity_approve', opp_id=opp.id) }}" style="display:inline">
+        {{ reject_form.hidden_tag() }}
+        <button type="submit">Approve</button>
+    </form>
+    <a href="{{ url_for('admin.opportunity_reject', opp_id=opp.id) }}">Reject…</a>
+    {% endif %}
+
+    {% if opp.status == 'approved' %}
+    <form method="post" action="{{ url_for('admin.opportunity_expire', opp_id=opp.id) }}" style="display:inline">
+        {{ reject_form.hidden_tag() }}
+        <button type="submit">Mark expired</button>
+    </form>
+    {% endif %}
+{% endblock %}

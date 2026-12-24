@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <h1>Reject "{{ opp.title }}"</h1>
+    <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        <p>{{ form.reason.label }}<br>{{ form.reason(rows=4, cols=60) }}{% for e in form.reason.errors %}<br><small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.submit() }} <a href="{{ url_for('admin.opportunity_detail', opp_id=opp.id) }}">Cancel</a></p>
+    </form>
+{% endblock %}
